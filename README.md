@@ -8,3 +8,6 @@
 - أو افتح `index.html` مباشرة في المتصفح.
 
 إنجاز: MohTayeb 2027 — mohtay2021@gmail.com
+
+## تطبيق أندرويد (APK)
+يبني GitHub ملف `TahdiriDZ.apk` تلقائيًا بعد كل تعديل، ويظهر في صفحة [Releases](https://github.com/MohTayebz/TahdiriDZ/releases/latest).

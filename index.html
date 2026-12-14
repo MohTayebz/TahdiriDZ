@@ -138,9 +138,13 @@ const db=new Promise(ok=>{try{const r=indexedDB.open("prepGardenVoices",1);r.onu
 db.then(d=>{if(!d)return;d.transaction("v").objectStore("v").openCursor().onsuccess=e=>{const c=e.target.result;if(c){VOICES[c.key]=c.value;c.continue()}}});
 function setVoice(k,v){if(v)VOICES[k]=v;else delete VOICES[k];db.then(d=>{if(!d)return alert("هذا المتصفح لا يحفظ الأصوات، استعمل «حفظ نسخة»");const o=d.transaction("v","readwrite").objectStore("v");v?o.put(v,k):o.delete(k)})}
 let player=null,turn=0,warned=false;
+const APP=window.AndroidApp;
+const waiting={};let ttsId=0;
+window.__ttsDone=id=>{if(waiting[id]){waiting[id]();delete waiting[id]}};
 function one(t){return new Promise(done=>{
  const rec=VOICES[t]||VOICES[strip(t)];
  if(rec){player=new Audio(rec);player.onended=player.onerror=done;player.play().catch(done);return}
+ if(APP){const id=++ttsId;waiting[id]=done;if(!APP.speak(t,id)){delete waiting[id];warn();done()}else setTimeout(()=>__ttsDone(id),15000);return}
  if(!window.speechSynthesis){warn();return done()}
  const u=new SpeechSynthesisUtterance(t),v=speechSynthesis.getVoices(),ar=v.find(x=>x.lang.toLowerCase().startsWith("ar"));
  if(v.length&&!ar)warn();
@@ -148,9 +152,10 @@ function one(t){return new Promise(done=>{
 })}
 function warn(){if(warned)return;warned=true;alert("لا يوجد صوت عربي في جهازك. ثبّت الصوت العربي أو سجّل صوتك من «أصواتي».")}
 let muted=false;
+function stopSpeech(){if(window.AndroidApp){AndroidApp.stop();for(const k in waiting)__ttsDone(k)}else if(window.speechSynthesis)speechSynthesis.cancel()}
 async function say(...list){
  if(muted)return;
- const me=++turn;if(player)player.pause();if(window.speechSynthesis)speechSynthesis.cancel();
+ const me=++turn;if(player)player.pause();stopSpeech();
  for(const t of list){if(me!==turn)return;await one(t)}
 }
 function screen(name){title.textContent=name;app.textContent="";scrollTo(0,0)}
@@ -343,7 +348,7 @@ function database(){
   a.value=b.value=c.value="";save();draw();
  });
  const file=el("input",{type:"file",accept:".json",onchange:()=>{const f=file.files[0];if(!f)return;f.text().then(s=>{const o=clean(JSON.parse(s));if(!o)throw 0;mem=o;save();draw();alert("تم الاسترجاع")}).catch(()=>alert("ملف غير صالح"))}});
- const backup=btn("💾 حفظ نسخة",()=>{const l=el("a",{href:URL.createObjectURL(new Blob([JSON.stringify(mem)],{type:"application/json"})),download:"backup.json"});l.click()});
+ const backup=btn("💾 حفظ نسخة",()=>{download("backup.json","application/json",JSON.stringify(mem))});
  app.append(el("div",{className:"row"},sel,find),el("div",{className:"row"},a,b,c,add),list,el("div",{className:"row"},backup,el("label",null,"استرجاع: ",file)));
  draw();
 }
@@ -390,12 +395,16 @@ function studio(){
  app.append(el("p",null,"سجّل صوتك مرة واحدة، ثم احفظ التطبيق مع صوتك وشاركه."),el("div",{className:"row"},sel,btn("📦 حفظ التطبيق مع صوتي",share)),list);
  draw();
 }
+function download(name,type,text){
+ if(window.AndroidApp)return AndroidApp.save(name,type,text);
+ el("a",{href:URL.createObjectURL(new Blob([text],{type})),download:name}).click();
+}
 function share(){
  const json=JSON.stringify(VOICES).replace(/</g,"\\u003c");
  const clean=SOURCE.replace(/<script type="application\/json" id="voices">[\s\S]*?<\/script>/,"");
  const tag='<scr'+'ipt type="application/json" id="voices">'+json+'</scr'+'ipt>\n';
  const page="<!DOCTYPE html>\n"+clean.replace('<main id="app">',()=>tag+'<main id="app">');
- el("a",{href:URL.createObjectURL(new Blob([page],{type:"text/html"})),download:"preparatory-world-voice.html"}).click();
+ download("tahdiri-voice.html","text/html",page);
 }
 
 const HERO=`<svg id="hero" viewBox="0 0 520 190" role="img" aria-label="شمس مبتسمة">
@@ -472,10 +481,12 @@ function home(){
  app.append(tabs,menu,el("div",{className:"row"},btn("🎙️ أَصْوَاتِي",studio),btn("🗂️ قَاعِدَةُ الْبَيَانَاتِ",database)));
  draw();
 }
-document.getElementById("mute").onclick=e=>{muted=!muted;e.target.textContent=muted?"🔇":"🔊";if(muted){if(player)player.pause();if(window.speechSynthesis)speechSynthesis.cancel()}};
+document.getElementById("mute").onclick=e=>{muted=!muted;e.target.textContent=muted?"🔇":"🔊";if(muted){if(player)player.pause();stopSpeech()}};
 document.getElementById("home").onclick=home;
 save();home();
-if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
+if(window.AndroidApp)document.getElementById("full").hidden=true;
+window.__back=()=>{if(title.textContent==="التَّرْبِيَةُ التَّحْضِيرِيَّةُ")return false;stopSpeech();home();return true};
+if("serviceWorker" in navigator&&location.protocol.startsWith("http")&&!window.AndroidApp)navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
 </html>
